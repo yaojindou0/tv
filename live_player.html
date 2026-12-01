@@ -43,42 +43,52 @@
     .page.fullscreen .menu-panel { display: none; }
     .page.fullscreen .player-container { flex: 1 1 auto; }
 
-    /* —— 左上角：直播 / 影视 —— */
-    .mode-tabs {
+    /* —— 左上角：直播 / 影视（下拉） —— */
+    .mode-switch {
       position: fixed;
       top: 10px;
       left: 10px;
-      z-index: 70;
-      display: flex;
-      gap: 2px;
-      padding: 3px;
-      border-radius: 22px;
-      background: rgba(0, 0, 0, 0.48);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
-    }
-
-    .mode-tabs button {
-      height: 32px;
-      padding: 0 14px;
-      border: none;
-      border-radius: 18px;
-      background: transparent;
-      color: var(--text-secondary);
+      z-index: 120;
+      height: 34px;
+      min-width: 88px;
+      padding: 0 28px 0 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      background: rgba(18, 24, 32, 0.92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%239AA7B5' d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 10px center;
+      color: var(--text-primary);
       font-size: 13px;
       font-weight: 600;
-      cursor: pointer;
       font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
 
-    .mode-tabs button.active {
-      background: var(--item-active);
+    .mode-switch:focus,
+    .mode-switch:hover {
+      border-color: var(--accent);
       color: var(--accent);
     }
 
-    body.fs-live .mode-tabs { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
-    body.fs-live.chrome-on .mode-tabs { opacity: 1; pointer-events: auto; }
+    .mode-switch option {
+      background: #121820;
+      color: #e8eef5;
+    }
+
+    /* 全屏直播时仍可点到；仅随控制条淡出 */
+    body.fs-live .mode-switch {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    body.fs-live.chrome-on .mode-switch {
+      opacity: 1;
+      pointer-events: auto;
+    }
 
     /* —— 影视页（仿 ys_android） —— */
     .vod-page {
@@ -88,7 +98,7 @@
     .vod-topbar {
       flex-shrink: 0;
       height: 48px;
-      padding: 0 8px 0 118px;
+      padding: 0 8px 0 108px;
       display: flex;
       align-items: center;
       gap: 2px;
@@ -186,35 +196,61 @@
       background: #0b0f14;
     }
 
-    .vod-fab-cast {
+    /* 影视：仅在有直链视频播放时显示播放窗 + 角标投屏 */
+    .vod-player {
       position: absolute;
-      right: 16px;
-      bottom: 16px;
-      z-index: 5;
-      height: 40px;
-      padding: 0 16px 0 14px;
-      border: none;
-      border-radius: 20px;
-      background: rgba(30, 58, 95, 0.88);
-      color: var(--text-primary);
-      font-size: 13px;
-      cursor: pointer;
+      inset: 0;
+      z-index: 8;
       display: none;
-      align-items: center;
-      gap: 6px;
-      font-family: inherit;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      background: #000;
     }
 
-    .vod-fab-cast.visible { display: inline-flex; }
-    .vod-fab-cast svg {
-      width: 18px;
-      height: 18px;
+    .vod-player.visible { display: block; }
+
+    .vod-player video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .vod-player .overlay-bar {
+      padding-right: 52px;
+    }
+
+    .vod-player .btn-close-vod {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 5;
+      width: 40px;
+      height: 40px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.42);
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .vod-player .btn-close-vod svg {
+      width: 20px;
+      height: 20px;
       fill: none;
       stroke: currentColor;
       stroke-width: 1.8;
       stroke-linecap: round;
       stroke-linejoin: round;
+    }
+
+    .vod-player .player-icon.chrome-hidden {
+      opacity: 0;
+      pointer-events: none;
     }
 
     .vod-embed-tip {
@@ -667,24 +703,24 @@
         max-width: min(1280px, 100%);
         margin: 0 auto;
       }
-      .vod-topbar { padding-left: 128px; }
+      .vod-topbar { padding-left: 116px; }
     }
 
     @media (max-width: 560px) {
-      .mode-tabs button { padding: 0 12px; font-size: 12px; }
-      .vod-topbar { padding-left: 112px; }
+      .mode-switch { min-width: 80px; font-size: 12px; height: 32px; }
+      .vod-topbar { padding-left: 100px; }
       .vod-source-name { font-size: 14px; }
       .vod-switch { padding: 0 8px; font-size: 13px; }
     }
   </style>
 </head>
 <body>
-  <div class="mode-tabs" id="modeTabs" role="tablist" aria-label="模式切换">
-    <button type="button" data-mode="live" class="active" role="tab" aria-selected="true">直播</button>
-    <button type="button" data-mode="vod" role="tab" aria-selected="false">影视</button>
-  </div>
+  <select class="mode-switch" id="modeSwitch" aria-label="模式切换" title="切换直播/影视">
+    <option value="vod" selected>影视</option>
+    <option value="live">直播</option>
+  </select>
 
-  <div class="page" id="livePage">
+  <div class="page hidden" id="livePage">
     <div class="player-container" id="playerContainer">
       <video id="video" playsinline webkit-playsinline></video>
       <div class="overlay-bar" id="overlayBar">
@@ -734,20 +770,12 @@
   </div>
 
   <!-- 影视页（仿 ys_android） -->
-  <div class="page vod-page hidden" id="vodPage">
+  <div class="page vod-page" id="vodPage">
     <div class="vod-topbar">
       <button type="button" class="vod-icon-btn hidden" id="vodBack" title="返回" aria-label="返回">
         <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 6 9 12 15 18"></polyline></svg>
       </button>
       <button type="button" class="vod-source-name" id="vodSourceName" title="切换网站">加载中…</button>
-      <button type="button" class="vod-icon-btn" id="vodCastBtn" title="投屏" aria-label="投屏">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 18v-2a7 7 0 0 1 7-7h0"></path>
-          <path d="M3 14v-1a4 4 0 0 1 4-4"></path>
-          <circle cx="3.5" cy="18.5" r="1.2" fill="currentColor" stroke="none"></circle>
-          <rect x="9" y="5" width="12" height="10" rx="1.5"></rect>
-        </svg>
-      </button>
       <button type="button" class="vod-icon-btn" id="vodRefresh" title="刷新" aria-label="刷新">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <polyline points="1 4 1 10 7 10"></polyline>
@@ -761,6 +789,7 @@
           <path d="M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6"></path>
         </svg>
       </button>
+      <button type="button" class="vod-switch" id="vodAddBtn">添加</button>
       <button type="button" class="vod-switch" id="vodSwitch">切换</button>
     </div>
     <div class="vod-progress" id="vodProgress"></div>
@@ -771,24 +800,46 @@
         <span>浏览器安全策略阻止了嵌入播放，可新窗口打开（与 App 内 WebView 效果接近）。</span>
         <button type="button" id="vodEmbedOpen">新窗口打开</button>
       </div>
-      <button type="button" class="vod-fab-cast" id="vodFabCast" title="投屏">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 18v-2a7 7 0 0 1 7-7h0"></path>
-          <path d="M3 14v-1a4 4 0 0 1 4-4"></path>
-          <circle cx="3.5" cy="18.5" r="1.2" fill="currentColor" stroke="none"></circle>
-          <rect x="9" y="5" width="12" height="10" rx="1.5"></rect>
-        </svg>
-        投屏
-      </button>
       <div class="vod-loading visible" id="vodLoading">
         <div class="spinner"></div>
         <div id="vodLoadingText">正在加载影视源…</div>
         <button type="button" class="retry" id="vodRetry">重试</button>
       </div>
+      <div class="vod-player" id="vodPlayer">
+        <video id="vodVideo" playsinline webkit-playsinline controls></video>
+        <div class="overlay-bar" id="vodOverlayBar">
+          <div class="now-playing" id="vodNowPlaying">当前：未播放</div>
+          <div class="status-text" id="vodStatusText">粘贴视频链接后播放</div>
+          <div class="url-text" id="vodUrlText" title="点击复制线路"></div>
+        </div>
+        <button type="button" class="btn-close-vod" id="vodPlayerClose" title="关闭播放" aria-label="关闭播放">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
+        </button>
+        <button type="button" class="player-icon btn-fullscreen" id="vodBtnFullscreen" title="全屏" aria-label="全屏">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="9 3 3 3 3 9"></polyline>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <polyline points="15 21 21 21 21 15"></polyline>
+            <line x1="3" y1="3" x2="9.5" y2="9.5"></line>
+            <line x1="21" y1="3" x2="14.5" y2="9.5"></line>
+            <line x1="3" y1="21" x2="9.5" y2="14.5"></line>
+            <line x1="21" y1="21" x2="14.5" y2="14.5"></line>
+          </svg>
+        </button>
+        <button type="button" class="player-icon btn-cast chrome-hidden" id="vodBtnCast" title="投屏" aria-label="投屏">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 18v-2a7 7 0 0 1 7-7h0"></path>
+            <path d="M3 14v-1a4 4 0 0 1 4-4"></path>
+            <circle cx="3.5" cy="18.5" r="1.2" fill="currentColor" stroke="none"></circle>
+            <rect x="9" y="5" width="12" height="10" rx="1.5"></rect>
+          </svg>
+        </button>
+      </div>
     </div>
   </div>
 
-  <!-- 添加源 -->
+  <!-- 添加源（直播） -->
   <div class="modal-mask hidden" id="addModal">
     <div class="modal">
       <h2>添加临时直播源</h2>
@@ -799,6 +850,19 @@
         <button type="button" class="ghost" id="addLocal">恢复本地菜单</button>
         <button type="button" id="addPlay">直接播放</button>
         <button type="button" id="addMenu">生成菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加视频链接（影视） -->
+  <div class="modal-mask hidden" id="vodAddModal">
+    <div class="modal">
+      <h2>添加视频链接</h2>
+      <textarea id="vodAddInput" placeholder="粘贴可播放地址：m3u8 / mp4 / flv 等直链"></textarea>
+      <p class="modal-hint">播放后视频窗口右下角出现投屏，可复制地址到电视 App。</p>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="vodAddCancel">取消</button>
+        <button type="button" id="vodAddPlay">播放</button>
       </div>
     </div>
   </div>
@@ -814,10 +878,12 @@
     </div>
   </div>
 
-  <!-- 投屏（网页：复制/分享） -->
+  <!-- 投屏（直播/影视同一套：复制/分享） -->
   <div class="modal-mask hidden" id="castModal">
     <div class="modal">
       <h2>投屏</h2>
+      <p class="modal-hint" id="castTitleHint" style="margin-top:0;color:var(--text-primary);font-size:14px;font-weight:600;"></p>
+      <p class="modal-hint" id="castUrlHint" style="color:var(--accent);word-break:break-all;cursor:pointer;user-select:all;" title="点击复制"></p>
       <p class="modal-hint" id="castHint">浏览器无法直接 DLNA 投屏，可复制播放地址到电视 App。</p>
       <div class="modal-actions">
         <button type="button" class="ghost" id="castCancel">取消</button>
@@ -849,7 +915,7 @@
   const page = document.getElementById("livePage");
   const livePage = page;
   const vodPage = document.getElementById("vodPage");
-  const modeTabs = document.getElementById("modeTabs");
+  const modeSwitch = document.getElementById("modeSwitch");
   const video = document.getElementById("video");
   const overlayBar = document.getElementById("overlayBar");
   const nowPlaying = document.getElementById("nowPlaying");
@@ -870,6 +936,8 @@
   const lineListEl = document.getElementById("lineList");
   const castModal = document.getElementById("castModal");
   const castHint = document.getElementById("castHint");
+  const castTitleHint = document.getElementById("castTitleHint");
+  const castUrlHint = document.getElementById("castUrlHint");
   const sourceModal = document.getElementById("sourceModal");
   const sourceListEl = document.getElementById("sourceList");
 
@@ -882,11 +950,21 @@
   const vodBack = document.getElementById("vodBack");
   const vodRefresh = document.getElementById("vodRefresh");
   const vodSwitch = document.getElementById("vodSwitch");
+  const vodAddBtn = document.getElementById("vodAddBtn");
   const vodOpenExt = document.getElementById("vodOpenExt");
-  const vodCastBtn = document.getElementById("vodCastBtn");
-  const vodFabCast = document.getElementById("vodFabCast");
   const vodEmbedTip = document.getElementById("vodEmbedTip");
   const vodEmbedOpen = document.getElementById("vodEmbedOpen");
+  const vodAddModal = document.getElementById("vodAddModal");
+  const vodAddInput = document.getElementById("vodAddInput");
+  const vodPlayer = document.getElementById("vodPlayer");
+  const vodVideo = document.getElementById("vodVideo");
+  const vodOverlayBar = document.getElementById("vodOverlayBar");
+  const vodNowPlaying = document.getElementById("vodNowPlaying");
+  const vodStatusText = document.getElementById("vodStatusText");
+  const vodUrlText = document.getElementById("vodUrlText");
+  const vodBtnCast = document.getElementById("vodBtnCast");
+  const vodBtnFullscreen = document.getElementById("vodBtnFullscreen");
+  const vodPlayerClose = document.getElementById("vodPlayerClose");
 
   const YS_SOURCE_URLS = [
     "ys.txt",
@@ -894,12 +972,18 @@
     "https://yaojindou0.github.io/tv/ys.txt",
   ];
 
-  let appMode = "live";
+  let appMode = "vod";
   let ysSources = [];
   let ysIndex = 0;
   let ysLoaded = false;
   let ysHistory = [];
   let castContext = "live"; // live | vod
+  let vodPlayUrl = "";
+  let vodPlayTitle = "";
+  let vodPlaying = false;
+  let vodHls = null;
+  let vodFlv = null;
+  let vodPlayToken = 0;
 
   let genres = [];
   let selectedGenreIndex = 0;
@@ -1761,41 +1845,46 @@
     lineModal.classList.remove("hidden");
   }
 
+  function resolveCastPayload(from) {
+    const ctx = from === "vod" || (from !== "live" && appMode === "vod") ? "vod" : "live";
+    if (ctx === "vod") {
+      return {
+        context: "vod",
+        title: vodPlayTitle || "影视",
+        url: vodPlayUrl || "",
+        ready: !!(vodPlaying && vodPlayUrl),
+        emptyTip: "请先添加并播放视频再投屏",
+      };
+    }
+    const url = orderedUrls.length
+      ? orderedUrls[Math.min(urlIndex, orderedUrls.length - 1)]
+      : "";
+    return {
+      context: "live",
+      title: currentChannel ? currentChannel.name : "直播",
+      url,
+      ready: !!(currentChannel && url),
+      emptyTip: "请先选择频道再投屏",
+    };
+  }
+
   function openCastSheet(from) {
-    castContext = from === "vod" ? "vod" : "live";
-    if (castContext === "vod") {
-      const src = ysSources[ysIndex];
-      if (!src) {
-        toast("请先加载影视网站");
-        return;
-      }
-      castHint.textContent = src.name + "\n" + src.url + "\n\n网页无法像 App 一样嗅探片源直链，可复制站点地址到电视浏览器。";
-      castModal.classList.remove("hidden");
+    const payload = resolveCastPayload(from);
+    castContext = payload.context;
+    if (!payload.ready || !payload.url) {
+      toast(payload.emptyTip);
       return;
     }
-    if (!currentChannel || !orderedUrls.length) {
-      toast("请先选择频道再投屏");
-      return;
-    }
-    const url = orderedUrls[Math.min(urlIndex, orderedUrls.length - 1)];
-    castHint.textContent = currentChannel.name + "\n" + url;
+    castTitleHint.textContent = "当前：" + payload.title;
+    castUrlHint.textContent = payload.url;
+    castUrlHint.dataset.url = payload.url;
+    castHint.textContent = "浏览器无法直接 DLNA 投屏，可复制播放地址到电视 App。";
     castModal.classList.remove("hidden");
   }
 
   function currentCastPayload() {
-    if (castContext === "vod") {
-      const src = ysSources[ysIndex];
-      return {
-        title: src ? src.name : "影视",
-        url: src ? src.url : "",
-      };
-    }
-    return {
-      title: currentChannel ? currentChannel.name : "直播",
-      url: orderedUrls.length
-        ? orderedUrls[Math.min(urlIndex, orderedUrls.length - 1)]
-        : "",
-    };
+    const payload = resolveCastPayload(castContext);
+    return { title: payload.title, url: payload.url };
   }
 
   /* ——— 影视模式（仿 ys_android） ——— */
@@ -1821,20 +1910,21 @@
     return list;
   }
 
-  function setAppMode(mode) {
+  function setAppMode(mode, force) {
     if (mode !== "live" && mode !== "vod") return;
-    if (appMode === mode) return;
+    if (!force && appMode === mode) {
+      modeSwitch.value = mode;
+      return;
+    }
     appMode = mode;
-    modeTabs.querySelectorAll("button").forEach((btn) => {
-      const on = btn.dataset.mode === mode;
-      btn.classList.toggle("active", on);
-      btn.setAttribute("aria-selected", on ? "true" : "false");
-    });
+    modeSwitch.value = mode;
     livePage.classList.toggle("hidden", mode !== "live");
     vodPage.classList.toggle("hidden", mode !== "vod");
     if (mode === "live") {
       if (fullscreen) setFullscreen(false);
+      closeVodPlayer();
       document.title = "手机直播";
+      modeSwitch.style.zIndex = "120";
     } else {
       if (fullscreen) setFullscreen(false);
       try { video.pause(); } catch (_) {}
@@ -1879,7 +1969,7 @@
     ysHistory = [src.url];
     vodSourceName.textContent = src.name;
     vodEmbedTip.classList.remove("visible");
-    vodFabCast.classList.remove("visible");
+    closeVodPlayer(false);
     vodProgress.classList.add("active");
     try {
       vodFrame.src = src.url;
@@ -1887,13 +1977,135 @@
       vodEmbedTip.classList.add("visible");
     }
     updateVodBack();
-    // 多数站点会拦 iframe：延迟提示可新窗口打开
-    clearTimeout(openYsSource._t);
-    openYsSource._t = setTimeout(() => {
-      if (appMode !== "vod") return;
-      vodFabCast.classList.add("visible");
-      // 无法可靠探测 X-Frame，不强制盖住；用户可点右上角新窗口
-    }, 2500);
+  }
+
+  function destroyVodMedia() {
+    if (vodHls) {
+      try { vodHls.destroy(); } catch (_) {}
+      vodHls = null;
+    }
+    if (vodFlv) {
+      try {
+        vodFlv.pause();
+        vodFlv.unload();
+        vodFlv.detachMediaElement();
+        vodFlv.destroy();
+      } catch (_) {}
+      vodFlv = null;
+    }
+    try {
+      vodVideo.pause();
+      vodVideo.removeAttribute("src");
+      vodVideo.load();
+    } catch (_) {}
+  }
+
+  function setVodCastVisible(show) {
+    vodBtnCast.classList.toggle("chrome-hidden", !show);
+  }
+
+  function setVodStatus(text, isError) {
+    vodStatusText.textContent = text;
+    vodStatusText.classList.toggle("error", !!isError);
+    vodOverlayBar.classList.remove("hidden");
+  }
+
+  function closeVodPlayer(keepFrame) {
+    vodPlayToken += 1;
+    destroyVodMedia();
+    vodPlaying = false;
+    vodPlayUrl = "";
+    vodPlayTitle = "";
+    setVodCastVisible(false);
+    vodPlayer.classList.remove("visible");
+    if (document.fullscreenElement === vodPlayer || document.webkitFullscreenElement === vodPlayer) {
+      (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+    }
+    if (keepFrame === false) {
+      // switching site: already handled
+    }
+  }
+
+  function openVodAddDialog() {
+    vodAddInput.value = "";
+    vodAddModal.classList.remove("hidden");
+    vodAddInput.focus();
+  }
+
+  function playVodDirectUrl(rawUrl) {
+    const url = normalizeInputUrl(rawUrl);
+    if (!url) {
+      toast("请输入有效的 http(s) 视频地址");
+      return;
+    }
+    const token = ++vodPlayToken;
+    vodPlayUrl = url;
+    vodPlayTitle = shortName(url) || "视频";
+    vodPlaying = false;
+    vodPlayer.classList.add("visible");
+    vodNowPlaying.textContent = "当前：" + vodPlayTitle;
+    vodUrlText.textContent = url;
+    vodUrlText.dataset.url = url;
+    vodUrlText.classList.add("visible");
+    setVodCastVisible(false);
+    setVodStatus("正在连接…", false);
+    destroyVodMedia();
+
+    const onReady = () => {
+      if (token !== vodPlayToken) return;
+      vodPlaying = true;
+      setVodStatus("正在播放：" + vodPlayTitle, false);
+      setVodCastVisible(true);
+      vodVideo.play().catch(() => setVodStatus("已就绪，点击画面播放", false));
+    };
+    const onFail = () => {
+      if (token !== vodPlayToken) return;
+      vodPlaying = false;
+      setVodCastVisible(false);
+      setVodStatus("无法播放该链接（可能跨域或格式不支持）", true);
+    };
+
+    if (isFlvUrl(url) && typeof flvjs !== "undefined" && flvjs.isSupported()) {
+      vodFlv = flvjs.createPlayer(
+        { type: "flv", url, isLive: /live|flv/i.test(url), hasAudio: true, hasVideo: true },
+        { enableStashBuffer: true, stashInitialSize: 384, lazyLoad: false, autoCleanupSourceBuffer: true }
+      );
+      vodFlv.attachMediaElement(vodVideo);
+      vodFlv.load();
+      vodFlv.on(flvjs.Events.METADATA_ARRIVED, onReady);
+      vodFlv.on(flvjs.Events.ERROR, onFail);
+      vodVideo.addEventListener("loadeddata", onReady, { once: true });
+      return;
+    }
+
+    if (isHlsUrl(url) || /\.m3u8/i.test(url)) {
+      if (typeof Hls !== "undefined" && Hls.isSupported()) {
+        vodHls = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          maxBufferLength: 45,
+          maxMaxBufferLength: 90,
+        });
+        vodHls.loadSource(url);
+        vodHls.attachMedia(vodVideo);
+        vodHls.on(Hls.Events.MANIFEST_PARSED, onReady);
+        vodHls.on(Hls.Events.ERROR, (_, data) => {
+          if (token !== vodPlayToken || !data.fatal) return;
+          onFail();
+        });
+        return;
+      }
+      if (vodVideo.canPlayType("application/vnd.apple.mpegurl")) {
+        vodVideo.src = url;
+        vodVideo.addEventListener("loadedmetadata", onReady, { once: true });
+        vodVideo.addEventListener("error", onFail, { once: true });
+        return;
+      }
+    }
+
+    vodVideo.src = url;
+    vodVideo.addEventListener("loadedmetadata", onReady, { once: true });
+    vodVideo.addEventListener("error", onFail, { once: true });
   }
 
   function updateVodBack() {
@@ -1942,11 +2154,13 @@
   }
 
   /* ——— Events ——— */
-  modeTabs.addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-mode]");
-    if (!btn) return;
-    setAppMode(btn.dataset.mode);
+  modeSwitch.addEventListener("change", () => {
+    setAppMode(modeSwitch.value);
   });
+  // 点击下拉时阻止冒泡到播放器（避免误触全屏/隐藏）
+  modeSwitch.addEventListener("click", (e) => e.stopPropagation());
+  modeSwitch.addEventListener("mousedown", (e) => e.stopPropagation());
+  modeSwitch.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
 
   btnFullscreen.addEventListener("click", () => setFullscreen(!fullscreen));
   btnLine.addEventListener("click", openLinePicker);
@@ -1978,9 +2192,43 @@
   });
   vodOpenExt.addEventListener("click", openCurrentYsExternal);
   vodEmbedOpen.addEventListener("click", openCurrentYsExternal);
-  vodCastBtn.addEventListener("click", () => openCastSheet("vod"));
-  vodFabCast.addEventListener("click", () => openCastSheet("vod"));
+  vodAddBtn.addEventListener("click", openVodAddDialog);
   vodRetry.addEventListener("click", loadYsSources);
+
+  document.getElementById("vodAddCancel").addEventListener("click", () => vodAddModal.classList.add("hidden"));
+  document.getElementById("vodAddPlay").addEventListener("click", () => {
+    const raw = vodAddInput.value;
+    vodAddModal.classList.add("hidden");
+    playVodDirectUrl(raw);
+  });
+  vodPlayerClose.addEventListener("click", () => closeVodPlayer());
+  vodBtnCast.addEventListener("click", () => openCastSheet("vod"));
+  vodBtnFullscreen.addEventListener("click", () => {
+    const el = vodPlayer;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } else {
+      (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+    }
+  });
+  vodUrlText.addEventListener("click", () => {
+    const url = vodUrlText.dataset.url || vodPlayUrl;
+    if (url) copyText(url);
+  });
+  vodVideo.addEventListener("playing", () => {
+    if (vodPlayUrl) {
+      vodPlaying = true;
+      setVodCastVisible(true);
+    }
+  });
+  vodVideo.addEventListener("pause", () => {
+    // 暂停仍可投屏（地址有效）
+    if (vodPlayUrl) setVodCastVisible(true);
+  });
+  vodVideo.addEventListener("ended", () => {
+    setVodStatus("播放结束", false);
+  });
 
   vodFrame.addEventListener("load", () => {
     vodProgress.classList.remove("active");
@@ -2018,14 +2266,25 @@
   document.getElementById("lineCancel").addEventListener("click", () => lineModal.classList.add("hidden"));
   document.getElementById("sourceCancel").addEventListener("click", () => sourceModal.classList.add("hidden"));
   document.getElementById("castCancel").addEventListener("click", () => castModal.classList.add("hidden"));
+  castUrlHint.addEventListener("click", () => {
+    const url = castUrlHint.dataset.url || currentCastPayload().url;
+    if (url) copyText(url);
+  });
   document.getElementById("castCopy").addEventListener("click", () => {
     const { url } = currentCastPayload();
-    if (url) copyText(url);
+    if (!url) {
+      toast(castContext === "vod" ? "请先选择影视网站再投屏" : "请先选择频道再投屏");
+      return;
+    }
+    copyText(url);
     castModal.classList.add("hidden");
   });
   document.getElementById("castShare").addEventListener("click", async () => {
     const { title, url } = currentCastPayload();
-    if (!url) return;
+    if (!url) {
+      toast(castContext === "vod" ? "请先选择影视网站再投屏" : "请先选择频道再投屏");
+      return;
+    }
     if (navigator.share) {
       try {
         await navigator.share({ title, text: title + "\n" + url, url });
@@ -2072,16 +2331,22 @@
     }
   });
 
-  [addModal, lineModal, castModal, sourceModal].forEach((mask) => {
+  [addModal, lineModal, castModal, sourceModal, vodAddModal].forEach((mask) => {
     mask.addEventListener("click", (e) => {
       if (e.target === mask) mask.classList.add("hidden");
     });
   });
 
-  // 支持 ?mode=vod 直达影视
+  // 默认影视；?mode=live 直达直播
   const bootMode = new URLSearchParams(location.search).get("mode");
-  if (bootMode === "vod") setAppMode("vod");
-  loadLocalMenu();
+  if (bootMode === "live") {
+    setAppMode("live", true);
+    loadLocalMenu();
+  } else {
+    setAppMode("vod", true);
+    // 直播列表后台预载，切过去即可用
+    loadLocalMenu();
+  }
 })();
   </script>
 </body>
