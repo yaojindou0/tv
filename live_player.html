@@ -1,0 +1,2088 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>手机直播</title>
+  <script src="./hls.min.js"></script>
+  <script src="./flv.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --sidebar: #121820;
+      --accent: #4a9eff;
+      --text-primary: #e8eef5;
+      --text-secondary: #9aa7b5;
+      --error: #ff7b7b;
+      --item-active: #1e3a5f;
+      --divider: #1e2833;
+      --bg-panel: #1a222c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .page {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    .page.hidden { display: none !important; }
+
+    .page.fullscreen .control-panel,
+    .page.fullscreen .menu-panel { display: none; }
+    .page.fullscreen .player-container { flex: 1 1 auto; }
+
+    /* —— 左上角：直播 / 影视 —— */
+    .mode-tabs {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 70;
+      display: flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 22px;
+      background: rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    }
+
+    .mode-tabs button {
+      height: 32px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 18px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .mode-tabs button.active {
+      background: var(--item-active);
+      color: var(--accent);
+    }
+
+    body.fs-live .mode-tabs { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+    body.fs-live.chrome-on .mode-tabs { opacity: 1; pointer-events: auto; }
+
+    /* —— 影视页（仿 ys_android） —— */
+    .vod-page {
+      --vod-bar: #161c24;
+    }
+
+    .vod-topbar {
+      flex-shrink: 0;
+      height: 48px;
+      padding: 0 8px 0 118px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--vod-bar);
+      border-bottom: 1px solid var(--divider);
+    }
+
+    .vod-icon-btn {
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .vod-icon-btn:hover { background: rgba(255, 255, 255, 0.06); }
+    .vod-icon-btn.hidden { display: none; }
+    .vod-icon-btn svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .vod-source-name {
+      flex: 1;
+      min-width: 0;
+      margin: 0 4px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 16px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: inherit;
+      padding: 6px 4px;
+    }
+
+    .vod-switch {
+      height: 36px;
+      padding: 0 12px;
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      flex-shrink: 0;
+    }
+
+    .vod-progress {
+      height: 2px;
+      flex-shrink: 0;
+      background: transparent;
+      overflow: hidden;
+    }
+
+    .vod-progress.active {
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      background-size: 40% 100%;
+      animation: vodLoad 1s linear infinite;
+    }
+
+    @keyframes vodLoad {
+      from { background-position: -40% 0; }
+      to { background-position: 140% 0; }
+    }
+
+    .vod-frame-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: #000;
+    }
+
+    .vod-frame-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #0b0f14;
+    }
+
+    .vod-fab-cast {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      z-index: 5;
+      height: 40px;
+      padding: 0 16px 0 14px;
+      border: none;
+      border-radius: 20px;
+      background: rgba(30, 58, 95, 0.88);
+      color: var(--text-primary);
+      font-size: 13px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .vod-fab-cast.visible { display: inline-flex; }
+    .vod-fab-cast svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .vod-embed-tip {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      background: rgba(11, 15, 20, 0.92);
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .vod-embed-tip.visible { display: flex; }
+    .vod-embed-tip strong { color: var(--text-primary); font-size: 16px; }
+    .vod-embed-tip button {
+      height: 40px;
+      padding: 0 20px;
+      border: none;
+      border-radius: 8px;
+      background: var(--item-active);
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .vod-loading {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+
+    .vod-loading.visible { display: flex; }
+    .vod-loading .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--divider);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .vod-loading .retry {
+      height: 40px;
+      padding: 0 20px;
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-size: 15px;
+      cursor: pointer;
+      font-family: inherit;
+      display: none;
+    }
+    .vod-loading .retry.visible { display: inline-block; }
+
+    /* —— 播放器区（约 42%） —— */
+    .player-container {
+      position: relative;
+      flex: 0.42 1 0;
+      min-height: 180px;
+      background: #000;
+    }
+
+    .player-container video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .overlay-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 10px 52px 10px 10px;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
+      z-index: 2;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+
+    .overlay-bar.hidden { opacity: 0; }
+
+    .overlay-bar .url-text { pointer-events: auto; }
+
+    .now-playing {
+      font-size: 14px;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+
+    .status-text {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .status-text.error { color: var(--error); }
+
+    .url-text {
+      display: none;
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--accent);
+      line-height: 1.35;
+      word-break: break-all;
+      cursor: pointer;
+      max-height: 2.7em;
+      overflow: hidden;
+    }
+
+    .url-text.visible { display: block; }
+
+    /* 播放画面角标：右上全屏、右下投屏 */
+    .player-icon {
+      position: absolute;
+      z-index: 4;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.42);
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      transition: opacity 0.2s, background 0.15s, transform 0.15s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .player-icon svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .player-icon:hover,
+    .player-icon:focus-visible {
+      background: rgba(0, 0, 0, 0.62);
+      outline: none;
+    }
+
+    .player-icon:active { transform: scale(0.94); }
+
+    .btn-fullscreen {
+      top: 10px;
+      right: 10px;
+    }
+
+    .btn-cast {
+      bottom: 12px;
+      right: 10px;
+    }
+
+    .player-icon.chrome-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .page.fullscreen .btn-fullscreen,
+    .page.fullscreen .btn-cast {
+      width: 44px;
+      height: 44px;
+    }
+
+    /* —— 控制条 —— */
+    .control-panel {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--sidebar);
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      padding: 0 10px;
+      border: none;
+      outline: none;
+      background: var(--bg);
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+
+    .search-input::placeholder { color: var(--text-secondary); }
+
+    .ctrl-btn {
+      flex-shrink: 0;
+      height: 36px;
+      padding: 0 12px;
+      border: none;
+      background: var(--item-active);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .ctrl-btn.hidden { display: none; }
+
+    /* —— 分类 + 频道（约 58%） —— */
+    .menu-panel {
+      flex: 0.58 1 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: row;
+      border-top: 1px solid var(--divider);
+    }
+
+    .genre-list {
+      width: 148px;
+      min-width: 120px;
+      max-width: 38%;
+      overflow-y: auto;
+      background: var(--sidebar);
+      padding: 4px 0 8px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .menu-divider {
+      width: 1px;
+      background: var(--divider);
+      flex-shrink: 0;
+    }
+
+    .channel-list {
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      padding: 4px 0 8px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .genre-item,
+    .channel-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: inherit;
+    }
+
+    .genre-item {
+      min-height: 40px;
+      padding: 8px 8px 8px 12px;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .genre-item.active {
+      background: var(--item-active);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .channel-item {
+      min-height: 42px;
+      padding: 8px 12px 8px 14px;
+      color: var(--text-primary);
+      font-size: 14px;
+    }
+
+    .channel-item.active {
+      background: var(--item-active);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .genre-item:hover:not(.active),
+    .channel-item:hover:not(.active) {
+      background: var(--bg-panel);
+    }
+
+    /* —— 弹层 —— */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-mask.hidden { display: none; }
+
+    .modal {
+      width: min(420px, 100%);
+      max-height: min(80vh, 560px);
+      overflow: auto;
+      background: var(--sidebar);
+      border: 1px solid var(--divider);
+      color: var(--text-primary);
+      padding: 16px;
+    }
+
+    .modal h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .modal textarea {
+      width: 100%;
+      min-height: 72px;
+      padding: 10px;
+      border: 1px solid var(--divider);
+      background: var(--bg);
+      color: var(--text-primary);
+      font-size: 13px;
+      resize: vertical;
+      outline: none;
+      font-family: inherit;
+    }
+
+    .modal textarea:focus { border-color: var(--accent); }
+
+    .modal-hint {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      justify-content: flex-end;
+    }
+
+    .modal-actions button {
+      height: 36px;
+      padding: 0 14px;
+      border: none;
+      background: var(--item-active);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-actions button.ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--divider);
+    }
+
+    .line-list {
+      list-style: none;
+      max-height: 50vh;
+      overflow: auto;
+    }
+
+    .line-list li {
+      min-height: 42px;
+      padding: 10px 12px;
+      cursor: pointer;
+      font-size: 14px;
+      border-bottom: 1px solid var(--divider);
+      color: var(--text-primary);
+    }
+
+    .line-list li.current {
+      color: var(--accent);
+      font-weight: 700;
+      background: var(--item-active);
+    }
+
+    .line-list li:hover { background: var(--bg-panel); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 48px;
+      transform: translateX(-50%);
+      z-index: 200;
+      padding: 10px 16px;
+      background: rgba(18, 24, 32, 0.95);
+      border: 1px solid var(--divider);
+      color: var(--text-primary);
+      font-size: 13px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+      max-width: 86vw;
+      text-align: center;
+    }
+
+    .toast.show { opacity: 1; }
+
+    @media (min-width: 900px) {
+      /* 直播：手机比例居中；影视：宽屏自适应 */
+      #livePage {
+        max-width: 480px;
+        margin: 0 auto;
+        border-left: 1px solid var(--divider);
+        border-right: 1px solid var(--divider);
+      }
+      #livePage.fullscreen {
+        max-width: none;
+        border: none;
+      }
+      #vodPage {
+        max-width: min(1280px, 100%);
+        margin: 0 auto;
+      }
+      .vod-topbar { padding-left: 128px; }
+    }
+
+    @media (max-width: 560px) {
+      .mode-tabs button { padding: 0 12px; font-size: 12px; }
+      .vod-topbar { padding-left: 112px; }
+      .vod-source-name { font-size: 14px; }
+      .vod-switch { padding: 0 8px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mode-tabs" id="modeTabs" role="tablist" aria-label="模式切换">
+    <button type="button" data-mode="live" class="active" role="tab" aria-selected="true">直播</button>
+    <button type="button" data-mode="vod" role="tab" aria-selected="false">影视</button>
+  </div>
+
+  <div class="page" id="livePage">
+    <div class="player-container" id="playerContainer">
+      <video id="video" playsinline webkit-playsinline></video>
+      <div class="overlay-bar" id="overlayBar">
+        <div class="now-playing" id="nowPlaying">当前：未选择</div>
+        <div class="status-text" id="statusText">正在加载频道…</div>
+        <div class="url-text" id="urlText" title="点击复制线路"></div>
+      </div>
+      <button type="button" class="player-icon btn-fullscreen" id="btnFullscreen" title="全屏" aria-label="全屏">
+        <svg id="iconExpand" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="9 3 3 3 3 9"></polyline>
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <polyline points="15 21 21 21 21 15"></polyline>
+          <line x1="3" y1="3" x2="9.5" y2="9.5"></line>
+          <line x1="21" y1="3" x2="14.5" y2="9.5"></line>
+          <line x1="3" y1="21" x2="9.5" y2="14.5"></line>
+          <line x1="21" y1="21" x2="14.5" y2="14.5"></line>
+        </svg>
+        <svg id="iconCompress" viewBox="0 0 24 24" aria-hidden="true" style="display:none">
+          <polyline points="8 3 8 8 3 8"></polyline>
+          <polyline points="16 3 16 8 21 8"></polyline>
+          <polyline points="8 21 8 16 3 16"></polyline>
+          <polyline points="16 21 16 16 21 16"></polyline>
+        </svg>
+      </button>
+      <button type="button" class="player-icon btn-cast" id="btnCast" title="投屏" aria-label="投屏">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 18v-2a7 7 0 0 1 7-7h0"></path>
+          <path d="M3 14v-1a4 4 0 0 1 4-4"></path>
+          <circle cx="3.5" cy="18.5" r="1.2" fill="currentColor" stroke="none"></circle>
+          <rect x="9" y="5" width="12" height="10" rx="1.5"></rect>
+        </svg>
+      </button>
+    </div>
+
+    <div class="control-panel" id="controlPanel">
+      <input class="search-input" id="searchInput" type="search" placeholder="搜索频道" autocomplete="off" />
+      <button type="button" class="ctrl-btn hidden" id="btnLine">线路</button>
+      <button type="button" class="ctrl-btn" id="btnAdd">添加</button>
+    </div>
+
+    <div class="menu-panel" id="menuPanel">
+      <div class="genre-list" id="genreList"></div>
+      <div class="menu-divider"></div>
+      <div class="channel-list" id="channelList"></div>
+    </div>
+  </div>
+
+  <!-- 影视页（仿 ys_android） -->
+  <div class="page vod-page hidden" id="vodPage">
+    <div class="vod-topbar">
+      <button type="button" class="vod-icon-btn hidden" id="vodBack" title="返回" aria-label="返回">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 6 9 12 15 18"></polyline></svg>
+      </button>
+      <button type="button" class="vod-source-name" id="vodSourceName" title="切换网站">加载中…</button>
+      <button type="button" class="vod-icon-btn" id="vodCastBtn" title="投屏" aria-label="投屏">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 18v-2a7 7 0 0 1 7-7h0"></path>
+          <path d="M3 14v-1a4 4 0 0 1 4-4"></path>
+          <circle cx="3.5" cy="18.5" r="1.2" fill="currentColor" stroke="none"></circle>
+          <rect x="9" y="5" width="12" height="10" rx="1.5"></rect>
+        </svg>
+      </button>
+      <button type="button" class="vod-icon-btn" id="vodRefresh" title="刷新" aria-label="刷新">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="1 4 1 10 7 10"></polyline>
+          <path d="M3.5 15a8.5 8.5 0 1 0 1.6-8.2L1 10"></path>
+        </svg>
+      </button>
+      <button type="button" class="vod-icon-btn" id="vodOpenExt" title="新窗口打开" aria-label="新窗口打开">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 3h7v7"></path>
+          <path d="M10 14L21 3"></path>
+          <path d="M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6"></path>
+        </svg>
+      </button>
+      <button type="button" class="vod-switch" id="vodSwitch">切换</button>
+    </div>
+    <div class="vod-progress" id="vodProgress"></div>
+    <div class="vod-frame-wrap">
+      <iframe id="vodFrame" title="影视站点" allow="fullscreen; autoplay; encrypted-media" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+      <div class="vod-embed-tip" id="vodEmbedTip">
+        <strong>该网站禁止网页内嵌</strong>
+        <span>浏览器安全策略阻止了嵌入播放，可新窗口打开（与 App 内 WebView 效果接近）。</span>
+        <button type="button" id="vodEmbedOpen">新窗口打开</button>
+      </div>
+      <button type="button" class="vod-fab-cast" id="vodFabCast" title="投屏">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 18v-2a7 7 0 0 1 7-7h0"></path>
+          <path d="M3 14v-1a4 4 0 0 1 4-4"></path>
+          <circle cx="3.5" cy="18.5" r="1.2" fill="currentColor" stroke="none"></circle>
+          <rect x="9" y="5" width="12" height="10" rx="1.5"></rect>
+        </svg>
+        投屏
+      </button>
+      <div class="vod-loading visible" id="vodLoading">
+        <div class="spinner"></div>
+        <div id="vodLoadingText">正在加载影视源…</div>
+        <button type="button" class="retry" id="vodRetry">重试</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加源 -->
+  <div class="modal-mask hidden" id="addModal">
+    <div class="modal">
+      <h2>添加临时直播源</h2>
+      <textarea id="addInput" placeholder="粘贴 txt / json / m3u / m3u8 菜单或直链 URL"></textarea>
+      <p class="modal-hint">网页端拉取远程源受浏览器跨域限制；本地 playlist.txt / 同源地址最稳。</p>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="addCancel">取消</button>
+        <button type="button" class="ghost" id="addLocal">恢复本地菜单</button>
+        <button type="button" id="addPlay">直接播放</button>
+        <button type="button" id="addMenu">生成菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 选线路 -->
+  <div class="modal-mask hidden" id="lineModal">
+    <div class="modal">
+      <h2>选择线路</h2>
+      <ul class="line-list" id="lineList"></ul>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="lineCancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 投屏（网页：复制/分享） -->
+  <div class="modal-mask hidden" id="castModal">
+    <div class="modal">
+      <h2>投屏</h2>
+      <p class="modal-hint" id="castHint">浏览器无法直接 DLNA 投屏，可复制播放地址到电视 App。</p>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="castCancel">取消</button>
+        <button type="button" id="castShare">分享</button>
+        <button type="button" id="castCopy">复制播放地址</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 选择影视网站 -->
+  <div class="modal-mask hidden" id="sourceModal">
+    <div class="modal">
+      <h2>选择网站</h2>
+      <ul class="line-list" id="sourceList"></ul>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="sourceCancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+(function () {
+  const LOCAL_PLAYLISTS = ["playlist.txt", "./playlist.txt", "channels.txt", "./channels.txt"];
+  const DEFAULT_ADD_URL = "https://yaojindou0.github.io/tv/tv.txt";
+  const LINE_TIMEOUT_MS = 30000;
+
+  const page = document.getElementById("livePage");
+  const livePage = page;
+  const vodPage = document.getElementById("vodPage");
+  const modeTabs = document.getElementById("modeTabs");
+  const video = document.getElementById("video");
+  const overlayBar = document.getElementById("overlayBar");
+  const nowPlaying = document.getElementById("nowPlaying");
+  const statusText = document.getElementById("statusText");
+  const urlText = document.getElementById("urlText");
+  const btnFullscreen = document.getElementById("btnFullscreen");
+  const searchInput = document.getElementById("searchInput");
+  const btnLine = document.getElementById("btnLine");
+  const btnAdd = document.getElementById("btnAdd");
+  const btnCast = document.getElementById("btnCast");
+  const genreListEl = document.getElementById("genreList");
+  const channelListEl = document.getElementById("channelList");
+  const toastEl = document.getElementById("toast");
+
+  const addModal = document.getElementById("addModal");
+  const addInput = document.getElementById("addInput");
+  const lineModal = document.getElementById("lineModal");
+  const lineListEl = document.getElementById("lineList");
+  const castModal = document.getElementById("castModal");
+  const castHint = document.getElementById("castHint");
+  const sourceModal = document.getElementById("sourceModal");
+  const sourceListEl = document.getElementById("sourceList");
+
+  const vodFrame = document.getElementById("vodFrame");
+  const vodSourceName = document.getElementById("vodSourceName");
+  const vodProgress = document.getElementById("vodProgress");
+  const vodLoading = document.getElementById("vodLoading");
+  const vodLoadingText = document.getElementById("vodLoadingText");
+  const vodRetry = document.getElementById("vodRetry");
+  const vodBack = document.getElementById("vodBack");
+  const vodRefresh = document.getElementById("vodRefresh");
+  const vodSwitch = document.getElementById("vodSwitch");
+  const vodOpenExt = document.getElementById("vodOpenExt");
+  const vodCastBtn = document.getElementById("vodCastBtn");
+  const vodFabCast = document.getElementById("vodFabCast");
+  const vodEmbedTip = document.getElementById("vodEmbedTip");
+  const vodEmbedOpen = document.getElementById("vodEmbedOpen");
+
+  const YS_SOURCE_URLS = [
+    "ys.txt",
+    "./ys.txt",
+    "https://yaojindou0.github.io/tv/ys.txt",
+  ];
+
+  let appMode = "live";
+  let ysSources = [];
+  let ysIndex = 0;
+  let ysLoaded = false;
+  let ysHistory = [];
+  let castContext = "live"; // live | vod
+
+  let genres = [];
+  let selectedGenreIndex = 0;
+  let currentChannel = null;
+  let orderedUrls = [];
+  let urlIndex = 0;
+  let playSession = 0;
+  let lineReadyReached = false;
+  let fullscreen = false;
+  let hls = null;
+  let flvPlayer = null;
+  let lineTimeoutId = null;
+  let stallWatchId = null;
+  let bufferingStartedAt = 0;
+  let stallRecoverTried = false;
+  let hideOverlayId = null;
+  let hideFsId = null;
+  let lastTap = 0;
+  const STALL_RECOVER_MS = 8000;
+  const STALL_SWITCH_MS = 18000;
+
+  /* ——— UI helpers ——— */
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+  }
+
+  function setStatus(text, isError) {
+    statusText.textContent = text;
+    statusText.classList.toggle("error", !!isError);
+    setChromeVisible(true);
+  }
+
+  function updateUrlText(url) {
+    if (!url) {
+      urlText.classList.remove("visible");
+      urlText.textContent = "";
+      urlText.dataset.url = "";
+      return;
+    }
+    urlText.dataset.url = url;
+    urlText.textContent = url;
+    urlText.classList.add("visible");
+  }
+
+  function scheduleHideOverlay() {
+    clearTimeout(hideOverlayId);
+    if (fullscreen) {
+      showFullscreenControls();
+      return;
+    }
+    setChromeVisible(true);
+    hideOverlayId = setTimeout(() => setChromeVisible(false), 3500);
+  }
+
+  function setChromeVisible(show) {
+    overlayBar.classList.toggle("hidden", !show);
+    btnFullscreen.classList.toggle("chrome-hidden", !show);
+    btnCast.classList.toggle("chrome-hidden", !show);
+    document.body.classList.toggle("chrome-on", !!(fullscreen && show));
+  }
+
+  function showFullscreenControls() {
+    setChromeVisible(true);
+    clearTimeout(hideFsId);
+    hideFsId = setTimeout(() => {
+      if (!fullscreen) return;
+      setChromeVisible(false);
+    }, 3000);
+  }
+
+  function updateFullscreenIcon(enable) {
+    const expand = document.getElementById("iconExpand");
+    const compress = document.getElementById("iconCompress");
+    if (expand) expand.style.display = enable ? "none" : "block";
+    if (compress) compress.style.display = enable ? "block" : "none";
+    btnFullscreen.title = enable ? "退出全屏" : "全屏";
+    btnFullscreen.setAttribute("aria-label", enable ? "退出全屏" : "全屏");
+  }
+
+  function setFullscreen(enable) {
+    if (fullscreen === enable) return;
+    fullscreen = enable;
+    page.classList.toggle("fullscreen", enable);
+    document.body.classList.toggle("fs-live", enable);
+    updateFullscreenIcon(enable);
+    setChromeVisible(true);
+    if (enable) {
+      const el = page;
+      if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      showFullscreenControls();
+    } else {
+      document.body.classList.remove("chrome-on");
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+      }
+      scheduleHideOverlay();
+    }
+  }
+
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && fullscreen) setFullscreen(false);
+  });
+  document.addEventListener("webkitfullscreenchange", () => {
+    if (!document.webkitFullscreenElement && fullscreen) setFullscreen(false);
+  });
+
+  /* ——— Parse (对齐 live_android PlaylistParser 核心) ——— */
+  function splitUrls(raw) {
+    const out = [];
+    const parts = String(raw || "").split(/;(?=https?:\/\/)|#(?=https?:\/\/)/);
+    for (let part of parts) {
+      let url = part.trim().replace(/[#?]+$/, "").trim();
+      const space = url.indexOf(" ");
+      if (space > 0 && /^https?:\/\//i.test(url.slice(0, space))) url = url.slice(0, space).trim();
+      if (/^(https?|rtmp|rtsp):\/\//i.test(url) && !out.includes(url)) out.push(url);
+    }
+    return out;
+  }
+
+  function displayName(raw) {
+    if (!raw) return "";
+    let n = String(raw).trim().replace(/[\s\-_·･—–]+/g, "");
+    if (/^CCTB/i.test(n)) n = "CCTV" + n.slice(4);
+    const m = n.match(/^(CCTV)(\d{1,2}\+?)(.*)$/i);
+    if (m) {
+      const rest = m[3] || "";
+      if (!rest || /^(综合|财经|综艺|体育|电影|电视剧|纪录|科教|新闻|少儿|音乐|高清|超清|标清|频道|直播|官方|4K|1080[Pp]|720[Pp]|HD|SD)$/i.test(rest)) {
+        return "CCTV" + m[2];
+      }
+      return "CCTV" + m[2] + rest;
+    }
+    return n;
+  }
+
+  function mergeKey(raw) {
+    return displayName(raw).toLowerCase();
+  }
+
+  function lineLabel(url) {
+    if (!url) return "";
+    const u = url.toLowerCase();
+    if (/720p|migu720|\/720(?:p)?\/|[_\-]720(?:p)?(?:[_\-./?]|$)/i.test(u)) return "720p";
+    if (/(?:^|[^a-z0-9])sd(?:[^a-z0-9]|$)|\.sd\.|_sd|sd\.m3u8|\/sd\//i.test(u)) return "SD";
+    if (/1080p|3m1080|\/1080(?:p)?\//i.test(u)) return "1080p";
+    if (/2160p|3840|\/4k(?:[_\-./?]|$)|4k\.m3u8|uhd/i.test(u)) return "4K/2160p";
+    if (/(?:^|[^a-z0-9])hd(?:[^a-z0-9]|$)|\.hd\.|_hd|hd\.m3u8|\/hd\//i.test(u)) return "HD";
+    if (/360p|\/360(?:p)?\//i.test(u)) return "360p";
+    if (/600p|\/600(?:p)?\/|[_\-]600(?:p)?(?:[_\-./?]|$)/i.test(u)) return "600p";
+    return "";
+  }
+
+  function genreRank(name) {
+    const n = String(name || "");
+    if (/更新时间|关于/.test(n)) return 99;
+    if (/央视|CCTV|专享央视/i.test(n)) return 0;
+    if (/卫视|港澳台|台湾台|咪咕/i.test(n)) return 1;
+    if (/电影|电视剧|影视|点播|纪录/i.test(n)) return 2;
+    if (/地方|体育|SPORTS|儿童|少儿|湖南|湖北|广东|浙江|山东|上海|4K|英语/i.test(n)) return 3;
+    if (/春晚|音乐|解说|P3P|个源|专享源/i.test(n)) return 4;
+    return 3;
+  }
+
+  function sortGenres(list) {
+    return list
+      .filter((g) => g.channels.length && g.name !== "更新时间")
+      .map((g, i) => ({ g, i, rank: genreRank(g.name) }))
+      .sort((a, b) => a.rank - b.rank || a.i - b.i)
+      .map((x) => x.g);
+  }
+
+  function addChannel(genre, name, urls, map) {
+    if (!urls || !urls.length) return;
+    const display = displayName(name);
+    const key = genre.name + "|||" + mergeKey(name);
+    if (!display || !mergeKey(name)) return;
+    const existing = map.get(key);
+    if (existing) {
+      for (const u of urls) if (!existing.urls.includes(u)) existing.urls.push(u);
+      return;
+    }
+    const id = genre.name + "-" + genre.channels.length + "-" + mergeKey(name);
+    const ch = { id, name: display, urls: [...urls] };
+    map.set(key, ch);
+    genre.channels.push(ch);
+  }
+
+  function parseTxt(text) {
+    const genresOut = [];
+    let current = null;
+    let map = null;
+    for (const raw of String(text || "").split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line || line.startsWith("//")) continue;
+      if (line.includes(",#genre#")) {
+        current = { name: line.split(",")[0].trim(), channels: [] };
+        map = new Map();
+        genresOut.push(current);
+        continue;
+      }
+      if (!current) {
+        current = { name: "全部频道", channels: [] };
+        map = new Map();
+        genresOut.push(current);
+      }
+      const idx = line.indexOf(",");
+      if (idx <= 0) continue;
+      addChannel(current, line.slice(0, idx).trim(), splitUrls(line.slice(idx + 1)), map);
+    }
+    return sortGenres(genresOut);
+  }
+
+  function parseM3u(text) {
+    const genresOut = [];
+    let current = { name: "全部频道", channels: [] };
+    genresOut.push(current);
+    const maps = new Map([["全部频道", new Map()]]);
+    let pendingName = null;
+    let pendingGroup = null;
+    for (const raw of String(text || "").split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (/^#EXTINF:/i.test(line)) {
+        const comma = line.lastIndexOf(",");
+        pendingName = comma >= 0 ? line.slice(comma + 1).trim() : null;
+        const gm = line.match(/group-title="([^"]*)"/i);
+        pendingGroup = gm ? gm[1].trim() : null;
+        continue;
+      }
+      if (line.startsWith("#")) continue;
+      if (!/^(https?|rtmp|rtsp):\/\//i.test(line)) continue;
+      const groupName = pendingGroup || "全部频道";
+      let genre = genresOut.find((g) => g.name === groupName);
+      if (!genre) {
+        genre = { name: groupName, channels: [] };
+        genresOut.push(genre);
+        maps.set(groupName, new Map());
+      }
+      if (!maps.has(groupName)) maps.set(groupName, new Map());
+      addChannel(genre, pendingName || ("频道" + (genre.channels.length + 1)), splitUrls(line), maps.get(groupName));
+      pendingName = null;
+      pendingGroup = null;
+    }
+    if (genresOut.length > 1 && genresOut[0].name === "全部频道" && !genresOut[0].channels.length) {
+      genresOut.shift();
+    }
+    return sortGenres(genresOut);
+  }
+
+  function isHlsMediaPlaylist(text) {
+    const t = String(text || "");
+    const hasMedia = /#EXT-X-TARGETDURATION|#EXT-X-MEDIA-SEQUENCE|#EXT-X-MAP:/i.test(t);
+    const hasMaster = /#EXT-X-STREAM-INF/i.test(t);
+    return hasMedia && !hasMaster;
+  }
+
+  function singleStream(name, url) {
+    return [{
+      name: "临时",
+      channels: [{ id: "temp-" + Math.abs(hashCode(url)), name: displayName(name) || "临时直播", urls: url ? [url] : [] }],
+    }];
+  }
+
+  function hashCode(s) {
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+    return h;
+  }
+
+  function isLikelyDirectStreamUrl(url) {
+    const u = String(url || "").toLowerCase();
+    return /\.flv|\.mp4|\.mpd|rtmp:\/\/|rtsp:\/\/|\/live\/|\.m3u8/.test(u);
+  }
+
+  function parseJsonMenu(text) {
+    try {
+      const data = JSON.parse(text);
+      const genresOut = [];
+      const ensure = (name) => {
+        let g = genresOut.find((x) => x.name === name);
+        if (!g) { g = { name, channels: [] }; genresOut.push(g); }
+        return g;
+      };
+      const ingestArr = (arr, defaultGroup) => {
+        const map = new Map();
+        for (const item of arr) {
+          if (typeof item === "string") {
+            const idx = item.indexOf(",");
+            if (idx > 0) addChannel(ensure(defaultGroup), item.slice(0, idx).trim(), splitUrls(item.slice(idx + 1)), map);
+            continue;
+          }
+          if (!item || typeof item !== "object") continue;
+          if (Array.isArray(item.channels)) {
+            const g = ensure(item.name || defaultGroup);
+            const m = new Map();
+            for (const c of item.channels) {
+              const n = c.name || c.title || c.channel || "";
+              const u = c.url || c.stream || c.src || (typeof c.urls === "string" ? c.urls : "");
+              if (n && u) addChannel(g, n, splitUrls(u), m);
+            }
+            continue;
+          }
+          const group = item.group || item["group-title"] || item.type || "";
+          const name = item.name || item.title || item.channel || item["tvg-name"] || "";
+          let url = item.url || item.stream || item.src || item.address || "";
+          if (!url && Array.isArray(item.urls)) url = item.urls.join("#");
+          if (!url && typeof item.urls === "string") url = item.urls;
+          if (!name || !url) continue;
+          const g = ensure(group || defaultGroup);
+          if (!g._map) g._map = new Map();
+          addChannel(g, name, splitUrls(url), g._map);
+        }
+        for (const g of genresOut) delete g._map;
+      };
+      if (Array.isArray(data)) ingestArr(data, "临时");
+      else if (Array.isArray(data.channels)) ingestArr(data.channels, "临时");
+      else if (Array.isArray(data.lives)) ingestArr(data.lives, "临时");
+      else if (Array.isArray(data.data)) ingestArr(data.data, "临时");
+      return sortGenres(genresOut.filter((g) => g.channels.length));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function parseRemote(sourceUrl, body) {
+    const trimmed = String(body || "").trim();
+    if (isHlsMediaPlaylist(trimmed)) return singleStream(shortName(sourceUrl), sourceUrl);
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      const json = parseJsonMenu(trimmed);
+      if (json.length) return json;
+    }
+    if (trimmed) {
+      const parsed = parsePlaylist(trimmed);
+      if (parsed.length) return parsed;
+    }
+    if (isLikelyDirectStreamUrl(sourceUrl)) return singleStream(shortName(sourceUrl), sourceUrl);
+    return [];
+  }
+
+  function parsePlaylist(text) {
+    const trimmed = String(text || "").trim();
+    if (!trimmed) return [];
+    if (/^#EXTM3U/i.test(trimmed) || trimmed.includes("#EXTINF:")) {
+      if (isHlsMediaPlaylist(trimmed)) return [];
+      return parseM3u(trimmed);
+    }
+    return parseTxt(trimmed);
+  }
+
+  function shortName(url) {
+    try {
+      const u = new URL(url);
+      const path = u.pathname.split("/").filter(Boolean).pop() || u.hostname;
+      return path.replace(/\.(txt|m3u8?|json)$/i, "") || u.hostname;
+    } catch (_) {
+      return "临时源";
+    }
+  }
+
+  function normalizeInputUrl(raw) {
+    if (!raw) return "";
+    let url = String(raw).trim();
+    if ((url.startsWith('"') && url.endsWith('"')) || (url.startsWith("'") && url.endsWith("'"))) {
+      url = url.slice(1, -1).trim();
+    }
+    const nl = url.indexOf("\n");
+    if (nl > 0) url = url.slice(0, nl).trim();
+    const lower = url.toLowerCase();
+    if (!(lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("rtmp://") || lower.startsWith("rtsp://"))) {
+      return "";
+    }
+    return url;
+  }
+
+  /* ——— List UI ——— */
+  function renderGenres() {
+    genreListEl.innerHTML = "";
+    genres.forEach((g, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "genre-item" + (i === selectedGenreIndex ? " active" : "");
+      btn.textContent = g.name + "（" + g.channels.length + "）";
+      btn.addEventListener("click", () => selectGenre(i));
+      genreListEl.appendChild(btn);
+    });
+  }
+
+  function renderChannels() {
+    const genre = genres[selectedGenreIndex];
+    const q = (searchInput.value || "").trim().toLowerCase();
+    channelListEl.innerHTML = "";
+    if (!genre) return;
+    const list = q
+      ? genre.channels.filter((c) => c.name.toLowerCase().includes(q))
+      : genre.channels;
+    for (const ch of list) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "channel-item" + (currentChannel && currentChannel.id === ch.id ? " active" : "");
+      btn.textContent = ch.name;
+      btn.title = ch.name;
+      btn.addEventListener("click", () => playChannel(ch));
+      channelListEl.appendChild(btn);
+    }
+  }
+
+  function selectGenre(index) {
+    if (index < 0 || index >= genres.length) return;
+    selectedGenreIndex = index;
+    renderGenres();
+    renderChannels();
+  }
+
+  /* ——— Player ——— */
+  function destroyPlayer() {
+    if (hls) {
+      hls.destroy();
+      hls = null;
+    }
+    if (flvPlayer) {
+      try {
+        flvPlayer.pause();
+        flvPlayer.unload();
+        flvPlayer.detachMediaElement();
+        flvPlayer.destroy();
+      } catch (_) {}
+      flvPlayer = null;
+    }
+    video.removeAttribute("src");
+    try { video.load(); } catch (_) {}
+  }
+
+  function isHlsUrl(url) {
+    return /\.m3u8($|\?|#)/i.test(url) || /\/hls\//i.test(url) || /playlist|chunklist|index\.m3u/i.test(url);
+  }
+
+  function isFlvUrl(url) {
+    if (/\.flv($|\?|#)/i.test(url)) return true;
+    try {
+      const u = new URL(url);
+      const host = u.hostname.toLowerCase();
+      const path = u.pathname;
+      if (/^\/(huya|douyu|bilibili|yy|bilibili2)\//i.test(path)) return true;
+      if (/(^|\.)metshop\.top$/i.test(host)) return true;
+      if (/(^|\.)ottiptv\.cc$/i.test(host) && /^\/huya\//i.test(path)) return true;
+      if (/264788\.xyz$/i.test(host) && /^\/channel\//i.test(path)) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function cancelLineTimeout() {
+    if (lineTimeoutId) {
+      clearTimeout(lineTimeoutId);
+      lineTimeoutId = null;
+    }
+  }
+
+  function cancelStallWatch() {
+    if (stallWatchId) {
+      clearTimeout(stallWatchId);
+      stallWatchId = null;
+    }
+  }
+
+  /** 追到直播边，缓解 HLS 落后 live window / 弱网卡死 */
+  function recoverLiveEdge() {
+    try {
+      if (hls) {
+        hls.startLoad();
+        if (typeof hls.recoverMediaError === "function") {
+          // no-op unless media error; seek via video
+        }
+      }
+      if (video && video.seekable && video.seekable.length) {
+        const end = video.seekable.end(video.seekable.length - 1);
+        if (isFinite(end) && end > 0) {
+          video.currentTime = Math.max(0, end - 1.5);
+        }
+      }
+      video.playbackRate = 1;
+      video.play().catch(() => {});
+    } catch (_) {}
+  }
+
+  function scheduleStallWatch(session) {
+    cancelStallWatch();
+    stallWatchId = setTimeout(() => {
+      if (session !== playSession || !currentChannel) return;
+      if (video.readyState >= 3 && !video.paused && !video.ended) {
+        bufferingStartedAt = 0;
+        return;
+      }
+      const stuck = bufferingStartedAt ? Date.now() - bufferingStartedAt : 0;
+      if (stuck >= STALL_SWITCH_MS) {
+        setStatus("缓冲过久，切换线路…", true);
+        tryNextLine(false);
+        return;
+      }
+      if (stuck >= STALL_RECOVER_MS && !stallRecoverTried) {
+        stallRecoverTried = true;
+        setStatus("卡顿恢复中…", false);
+        recoverLiveEdge();
+      }
+      scheduleStallWatch(session);
+    }, 2000);
+  }
+
+  function onVideoWaiting() {
+    if (!lineReadyReached || !currentChannel) return;
+    if (!bufferingStartedAt) {
+      bufferingStartedAt = Date.now();
+      setStatus("网络不稳，正在缓冲…", false);
+    }
+    scheduleStallWatch(playSession);
+  }
+
+  function onVideoPlaying() {
+    bufferingStartedAt = 0;
+    cancelStallWatch();
+    if (currentChannel && lineReadyReached) {
+      setStatus("正在播放：" + currentChannel.name + lineTip(urlIndex), false);
+      scheduleHideOverlay();
+    }
+  }
+
+  video.addEventListener("waiting", onVideoWaiting);
+  video.addEventListener("stalled", onVideoWaiting);
+  video.addEventListener("playing", onVideoPlaying);
+  video.addEventListener("canplay", () => {
+    if (lineReadyReached) bufferingStartedAt = 0;
+  });
+
+  function lineTip(index) {
+    if (orderedUrls.length <= 1) return "";
+    let tip = "（线路 " + (index + 1) + "/" + orderedUrls.length;
+    const tag = lineLabel(orderedUrls[index]);
+    if (tag) tip += " · " + tag;
+    return tip + "）";
+  }
+
+  function updateLineButton() {
+    if (orderedUrls.length > 1) {
+      btnLine.classList.remove("hidden");
+      const tag = lineLabel(orderedUrls[urlIndex]);
+      btnLine.textContent = tag
+        ? "线路" + (urlIndex + 1) + "·" + tag
+        : "线路" + (urlIndex + 1);
+    } else {
+      btnLine.classList.add("hidden");
+    }
+  }
+
+  function playChannel(channel) {
+    if (!channel || !channel.urls || !channel.urls.length) return;
+    currentChannel = channel;
+    urlIndex = 0;
+    playSession += 1;
+    lineReadyReached = false;
+    stallRecoverTried = false;
+    bufferingStartedAt = 0;
+    cancelLineTimeout();
+    cancelStallWatch();
+    orderedUrls = channel.urls.slice();
+    nowPlaying.textContent = "当前：" + channel.name;
+    setChromeVisible(true);
+    renderChannels();
+    updateLineButton();
+    playCurrentUrl();
+  }
+
+  function playCurrentUrl() {
+    if (!currentChannel || !orderedUrls.length || urlIndex >= orderedUrls.length) {
+      setStatus("无法播放：" + (currentChannel ? currentChannel.name : ""), true);
+      updateLineButton();
+      return;
+    }
+    const session = playSession;
+    lineReadyReached = false;
+    stallRecoverTried = false;
+    bufferingStartedAt = 0;
+    cancelLineTimeout();
+    cancelStallWatch();
+
+    const url = orderedUrls[urlIndex];
+    const tip = lineTip(urlIndex);
+    const typeTip = isFlvUrl(url) ? " FLV" : (isHlsUrl(url) ? " HLS" : "");
+    setStatus("正在连接 " + currentChannel.name + tip + typeTip + "…", false);
+    updateLineButton();
+    updateUrlText(url);
+    destroyPlayer();
+
+    const onReady = () => {
+      if (session !== playSession) return;
+      lineReadyReached = true;
+      bufferingStartedAt = 0;
+      cancelLineTimeout();
+      setStatus("正在播放：" + currentChannel.name + tip, false);
+      video.playbackRate = 1;
+      video.play().catch(() => setStatus("已就绪：" + currentChannel.name + tip + "，点击画面播放", false));
+      scheduleHideOverlay();
+    };
+
+    const fail = () => {
+      if (session !== playSession) return;
+      tryNextLine(false);
+    };
+
+    if (isFlvUrl(url) && typeof flvjs !== "undefined" && flvjs.isSupported()) {
+      flvPlayer = flvjs.createPlayer(
+        { type: "flv", url, isLive: true, hasAudio: true, hasVideo: true },
+        {
+          // 适当预缓冲，比低延迟模式更稳、更少卡顿
+          enableStashBuffer: true,
+          stashInitialSize: 384,
+          lazyLoad: false,
+          lazyLoadMaxDuration: 3 * 60,
+          autoCleanupSourceBuffer: true,
+          fixAudioTimestampGap: true,
+        }
+      );
+      flvPlayer.attachMediaElement(video);
+      flvPlayer.load();
+      flvPlayer.on(flvjs.Events.METADATA_ARRIVED, onReady);
+      flvPlayer.on(flvjs.Events.ERROR, () => {
+        if (session !== playSession) return;
+        destroyPlayer();
+        fail();
+      });
+      video.addEventListener("loadeddata", onReady, { once: true });
+    } else if (isHlsUrl(url) || /\.m3u8/i.test(url)) {
+      if (typeof Hls !== "undefined" && Hls.isSupported()) {
+        hls = new Hls({
+          enableWorker: true,
+          // 关掉低延迟：直播源抖动时 lowLatency 极易反复卡顿
+          lowLatencyMode: false,
+          backBufferLength: 30,
+          maxBufferLength: 45,
+          maxMaxBufferLength: 90,
+          maxBufferSize: 60 * 1000 * 1000,
+          maxBufferHole: 0.8,
+          highBufferWatchdogPeriod: 3,
+          nudgeMaxRetry: 8,
+          // 落后直播边约 3 个分片，更稳
+          liveSyncDurationCount: 3,
+          liveMaxLatencyDurationCount: 8,
+          manifestLoadingTimeOut: 15000,
+          levelLoadingTimeOut: 15000,
+          fragLoadingTimeOut: 20000,
+          startFragPrefetch: true,
+        });
+        hls.loadSource(url);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, onReady);
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (session !== playSession) return;
+          if (!data.fatal) {
+            // 缓冲空洞 / 掉队：追直播边
+            if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR
+                || data.details === Hls.ErrorDetails.BUFFER_SEEK_OVER_HOLE) {
+              recoverLiveEdge();
+            }
+            return;
+          }
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            try {
+              hls.recoverMediaError();
+              recoverLiveEdge();
+            } catch (_) {
+              destroyPlayer();
+              fail();
+            }
+            return;
+          }
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            try {
+              hls.startLoad();
+            } catch (_) {
+              destroyPlayer();
+              fail();
+            }
+            return;
+          }
+          destroyPlayer();
+          fail();
+        });
+      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = url;
+        video.addEventListener("loadedmetadata", onReady, { once: true });
+        video.addEventListener("error", fail, { once: true });
+      } else {
+        fail();
+      }
+    } else {
+      video.src = url;
+      video.addEventListener("loadedmetadata", onReady, { once: true });
+      video.addEventListener("error", fail, { once: true });
+    }
+
+    lineTimeoutId = setTimeout(() => {
+      if (session !== playSession || lineReadyReached) return;
+      tryNextLine(true);
+    }, LINE_TIMEOUT_MS);
+  }
+
+  function tryNextLine(timeout) {
+    if (!currentChannel || !orderedUrls.length) return;
+    if (urlIndex + 1 < orderedUrls.length) {
+      setStatus(
+        timeout
+          ? "线路 " + (urlIndex + 1) + " 超时（30秒），切换下一线路…"
+          : "线路 " + (urlIndex + 1) + " 失败，切换备用…",
+        true
+      );
+      urlIndex += 1;
+      playSession += 1;
+      playCurrentUrl();
+    } else {
+      cancelLineTimeout();
+      setStatus("无法播放：" + currentChannel.name, true);
+    }
+  }
+
+  function switchToLine(index) {
+    if (index < 0 || index >= orderedUrls.length) return;
+    urlIndex = index;
+    playSession += 1;
+    lineReadyReached = false;
+    playCurrentUrl();
+  }
+
+  /* ——— Source load ——— */
+  async function fetchText(url) {
+    const res = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), {
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const body = await res.text();
+    if (!body || !body.trim()) throw new Error("内容为空");
+    const lower = body.trim().toLowerCase();
+    if (lower.startsWith("<!doctype html") || lower.startsWith("<html")) {
+      throw new Error("返回的是网页而非直播列表");
+    }
+    return body;
+  }
+
+  function applyGenres(loaded, statusMsg, autoPlayDefault) {
+    genres = loaded || [];
+    selectedGenreIndex = 0;
+    renderGenres();
+    renderChannels();
+    setStatus(statusMsg, false);
+    if (!genres.length) return;
+    selectGenre(0);
+    if (autoPlayDefault) {
+      const def = findDefaultChannel();
+      if (def) playChannel(def);
+    } else if (genres[0].channels.length) {
+      playChannel(genres[0].channels[0]);
+    }
+  }
+
+  function findDefaultChannel() {
+    for (const g of genres) {
+      if (g.name !== "卫视" && g.name !== "央视") continue;
+      for (const c of g.channels) {
+        if (c.name.includes("东方卫视") || /CCTV1/i.test(c.name)) return c;
+      }
+    }
+    for (const g of genres) {
+      if (/卫视|央视/i.test(g.name)) {
+        const hit = g.channels.find((c) => /东方卫视|CCTV1/i.test(c.name));
+        if (hit) return hit;
+        if (g.channels.length) return g.channels[0];
+      }
+    }
+    for (const g of genres) if (g.channels.length) return g.channels[0];
+    return null;
+  }
+
+  async function loadLocalMenu() {
+    setStatus("正在加载频道…", false);
+    let lastErr = null;
+    for (const url of LOCAL_PLAYLISTS) {
+      try {
+        const text = await fetchText(url);
+        const parsed = parsePlaylist(text);
+        if (!parsed.length) throw new Error("列表为空");
+        const count = parsed.reduce((n, g) => n + g.channels.length, 0);
+        applyGenres(parsed, "已加载 " + count + " 个频道", true);
+        return;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    setStatus("加载失败：" + (lastErr && lastErr.message ? lastErr.message : "请用本地服务器打开"), true);
+  }
+
+  async function loadRemoteAsMenu(url) {
+    setStatus("正在加载临时源…", false);
+    try {
+      const body = await fetchText(url);
+      let loaded = parseRemote(url, body);
+      if (!loaded.length && isLikelyDirectStreamUrl(url)) {
+        loaded = singleStream(shortName(url), url);
+      }
+      if (!loaded.length) throw new Error("未解析到频道");
+      const count = loaded.reduce((n, g) => n + g.channels.length, 0);
+      applyGenres(loaded, "临时源已加载：" + count + " 个频道", false);
+    } catch (e) {
+      setStatus("加载失败：" + (e.message || e), true);
+      toast("远程源加载失败（可能跨域）");
+    }
+  }
+
+  function playDirectUrl(url) {
+    const name = shortName(url);
+    const one = singleStream(name, url);
+    genres = one;
+    selectedGenreIndex = 0;
+    renderGenres();
+    renderChannels();
+    playChannel(one[0].channels[0]);
+  }
+
+  /* ——— Dialogs ——— */
+  function openAddDialog() {
+    addInput.value = DEFAULT_ADD_URL;
+    addModal.classList.remove("hidden");
+    addInput.focus();
+    addInput.select();
+  }
+
+  function closeAddDialog() {
+    addModal.classList.add("hidden");
+  }
+
+  function openLinePicker() {
+    if (orderedUrls.length <= 1) {
+      toast("仅 1 条线路");
+      return;
+    }
+    lineListEl.innerHTML = "";
+    orderedUrls.forEach((url, i) => {
+      const tag = lineLabel(url);
+      const li = document.createElement("li");
+      li.className = i === urlIndex ? "current" : "";
+      li.textContent = tag
+        ? (i === urlIndex ? `线路 ${i + 1} · ${tag} ✓ 当前` : `线路 ${i + 1} · ${tag}`)
+        : (i === urlIndex ? `线路 ${i + 1} ✓ 当前` : `线路 ${i + 1}`);
+      li.addEventListener("click", () => {
+        lineModal.classList.add("hidden");
+        if (i !== urlIndex) switchToLine(i);
+      });
+      lineListEl.appendChild(li);
+    });
+    lineModal.classList.remove("hidden");
+  }
+
+  function openCastSheet(from) {
+    castContext = from === "vod" ? "vod" : "live";
+    if (castContext === "vod") {
+      const src = ysSources[ysIndex];
+      if (!src) {
+        toast("请先加载影视网站");
+        return;
+      }
+      castHint.textContent = src.name + "\n" + src.url + "\n\n网页无法像 App 一样嗅探片源直链，可复制站点地址到电视浏览器。";
+      castModal.classList.remove("hidden");
+      return;
+    }
+    if (!currentChannel || !orderedUrls.length) {
+      toast("请先选择频道再投屏");
+      return;
+    }
+    const url = orderedUrls[Math.min(urlIndex, orderedUrls.length - 1)];
+    castHint.textContent = currentChannel.name + "\n" + url;
+    castModal.classList.remove("hidden");
+  }
+
+  function currentCastPayload() {
+    if (castContext === "vod") {
+      const src = ysSources[ysIndex];
+      return {
+        title: src ? src.name : "影视",
+        url: src ? src.url : "",
+      };
+    }
+    return {
+      title: currentChannel ? currentChannel.name : "直播",
+      url: orderedUrls.length
+        ? orderedUrls[Math.min(urlIndex, orderedUrls.length - 1)]
+        : "",
+    };
+  }
+
+  /* ——— 影视模式（仿 ys_android） ——— */
+  function normalizeYsUrl(raw) {
+    if (!raw) return "";
+    let url = String(raw).trim();
+    if (url.startsWith("//")) url = "https:" + url;
+    else if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+    return url;
+  }
+
+  function parseYsList(text) {
+    const list = [];
+    for (const raw of String(text || "").split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line || line.startsWith("#")) continue;
+      const comma = line.indexOf(",");
+      if (comma <= 0 || comma >= line.length - 1) continue;
+      const name = line.slice(0, comma).trim();
+      const url = normalizeYsUrl(line.slice(comma + 1));
+      if (name && url) list.push({ name, url });
+    }
+    return list;
+  }
+
+  function setAppMode(mode) {
+    if (mode !== "live" && mode !== "vod") return;
+    if (appMode === mode) return;
+    appMode = mode;
+    modeTabs.querySelectorAll("button").forEach((btn) => {
+      const on = btn.dataset.mode === mode;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    livePage.classList.toggle("hidden", mode !== "live");
+    vodPage.classList.toggle("hidden", mode !== "vod");
+    if (mode === "live") {
+      if (fullscreen) setFullscreen(false);
+      document.title = "手机直播";
+    } else {
+      if (fullscreen) setFullscreen(false);
+      try { video.pause(); } catch (_) {}
+      document.title = "影视";
+      if (!ysLoaded) loadYsSources();
+      else updateVodBack();
+    }
+  }
+
+  async function loadYsSources() {
+    vodLoading.classList.add("visible");
+    vodRetry.classList.remove("visible");
+    vodLoadingText.textContent = "正在加载影视源…";
+    let lastErr = null;
+    for (const url of YS_SOURCE_URLS) {
+      try {
+        const res = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), {
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const text = await res.text();
+        const list = parseYsList(text);
+        if (!list.length) throw new Error("源列表为空");
+        ysSources = list;
+        ysLoaded = true;
+        ysIndex = 0;
+        vodLoading.classList.remove("visible");
+        openYsSource(0);
+        return;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    vodLoadingText.textContent = "加载失败：" + (lastErr && lastErr.message ? lastErr.message : "未知错误");
+    vodRetry.classList.add("visible");
+  }
+
+  function openYsSource(index) {
+    if (index < 0 || index >= ysSources.length) return;
+    ysIndex = index;
+    const src = ysSources[index];
+    ysHistory = [src.url];
+    vodSourceName.textContent = src.name;
+    vodEmbedTip.classList.remove("visible");
+    vodFabCast.classList.remove("visible");
+    vodProgress.classList.add("active");
+    try {
+      vodFrame.src = src.url;
+    } catch (_) {
+      vodEmbedTip.classList.add("visible");
+    }
+    updateVodBack();
+    // 多数站点会拦 iframe：延迟提示可新窗口打开
+    clearTimeout(openYsSource._t);
+    openYsSource._t = setTimeout(() => {
+      if (appMode !== "vod") return;
+      vodFabCast.classList.add("visible");
+      // 无法可靠探测 X-Frame，不强制盖住；用户可点右上角新窗口
+    }, 2500);
+  }
+
+  function updateVodBack() {
+    const canBack = ysHistory.length > 1;
+    vodBack.classList.toggle("hidden", !canBack);
+  }
+
+  function showSourcePicker() {
+    if (!ysSources.length) {
+      toast("影视源未加载");
+      return;
+    }
+    sourceListEl.innerHTML = "";
+    ysSources.forEach((src, i) => {
+      const li = document.createElement("li");
+      li.className = i === ysIndex ? "current" : "";
+      li.textContent = i === ysIndex ? src.name + "  ✓" : src.name;
+      li.addEventListener("click", () => {
+        sourceModal.classList.add("hidden");
+        if (i !== ysIndex) openYsSource(i);
+      });
+      sourceListEl.appendChild(li);
+    });
+    sourceModal.classList.remove("hidden");
+  }
+
+  function openCurrentYsExternal() {
+    const src = ysSources[ysIndex];
+    if (!src) return;
+    window.open(src.url, "_blank", "noopener,noreferrer");
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("已复制播放地址");
+    } catch (_) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      toast("已复制播放地址");
+    }
+  }
+
+  /* ——— Events ——— */
+  modeTabs.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-mode]");
+    if (!btn) return;
+    setAppMode(btn.dataset.mode);
+  });
+
+  btnFullscreen.addEventListener("click", () => setFullscreen(!fullscreen));
+  btnLine.addEventListener("click", openLinePicker);
+  btnAdd.addEventListener("click", openAddDialog);
+  btnCast.addEventListener("click", () => openCastSheet("live"));
+
+  vodSwitch.addEventListener("click", showSourcePicker);
+  vodSourceName.addEventListener("click", showSourcePicker);
+  vodRefresh.addEventListener("click", () => {
+    if (!ysSources[ysIndex]) return;
+    vodProgress.classList.add("active");
+    vodEmbedTip.classList.remove("visible");
+    try { vodFrame.src = ysSources[ysIndex].url; } catch (_) {}
+  });
+  vodBack.addEventListener("click", () => {
+    if (ysHistory.length > 1) {
+      ysHistory.pop();
+      const url = ysHistory[ysHistory.length - 1];
+      vodProgress.classList.add("active");
+      vodFrame.src = url;
+      updateVodBack();
+      return;
+    }
+    try {
+      vodFrame.contentWindow.history.back();
+    } catch (_) {
+      toast("当前站点无法页内返回，请切换网站");
+    }
+  });
+  vodOpenExt.addEventListener("click", openCurrentYsExternal);
+  vodEmbedOpen.addEventListener("click", openCurrentYsExternal);
+  vodCastBtn.addEventListener("click", () => openCastSheet("vod"));
+  vodFabCast.addEventListener("click", () => openCastSheet("vod"));
+  vodRetry.addEventListener("click", loadYsSources);
+
+  vodFrame.addEventListener("load", () => {
+    vodProgress.classList.remove("active");
+    try {
+      // 同源才能读；跨域会抛错，说明已嵌入成功到对方页面（或空白拦截页）
+      const href = vodFrame.contentWindow.location.href;
+      if (href && href !== "about:blank" && (ysHistory.length === 0 || ysHistory[ysHistory.length - 1] !== href)) {
+        if (/^https?:/i.test(href)) ysHistory.push(href);
+      }
+      updateVodBack();
+    } catch (_) {
+      // 跨域：视为已加载；若被 X-Frame 拦截则画面空白，用户可用新窗口
+      updateVodBack();
+    }
+  });
+
+  document.getElementById("addCancel").addEventListener("click", closeAddDialog);
+  document.getElementById("addLocal").addEventListener("click", () => {
+    closeAddDialog();
+    loadLocalMenu();
+  });
+  document.getElementById("addMenu").addEventListener("click", () => {
+    const url = normalizeInputUrl(addInput.value);
+    if (!url) { toast("请输入有效的 http(s) 地址"); return; }
+    closeAddDialog();
+    loadRemoteAsMenu(url);
+  });
+  document.getElementById("addPlay").addEventListener("click", () => {
+    const url = normalizeInputUrl(addInput.value);
+    if (!url) { toast("请输入有效的 http(s) 地址"); return; }
+    closeAddDialog();
+    playDirectUrl(url);
+  });
+
+  document.getElementById("lineCancel").addEventListener("click", () => lineModal.classList.add("hidden"));
+  document.getElementById("sourceCancel").addEventListener("click", () => sourceModal.classList.add("hidden"));
+  document.getElementById("castCancel").addEventListener("click", () => castModal.classList.add("hidden"));
+  document.getElementById("castCopy").addEventListener("click", () => {
+    const { url } = currentCastPayload();
+    if (url) copyText(url);
+    castModal.classList.add("hidden");
+  });
+  document.getElementById("castShare").addEventListener("click", async () => {
+    const { title, url } = currentCastPayload();
+    if (!url) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text: title + "\n" + url, url });
+      } catch (_) {}
+    } else {
+      await copyText(title + "\n" + url);
+    }
+    castModal.classList.add("hidden");
+  });
+
+  urlText.addEventListener("click", () => {
+    const url = urlText.dataset.url || "";
+    if (url) copyText(url);
+    scheduleHideOverlay();
+  });
+
+  searchInput.addEventListener("input", () => renderChannels());
+
+  // 单击显示控制 / 双击全屏（对齐 App）
+  document.getElementById("playerContainer").addEventListener("click", (e) => {
+    if (e.target.closest(".player-icon")) return;
+    const now = Date.now();
+    if (now - lastTap < 320) {
+      setFullscreen(!fullscreen);
+      lastTap = 0;
+      return;
+    }
+    lastTap = now;
+    if (fullscreen) showFullscreenControls();
+    else scheduleHideOverlay();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.target.matches("input, textarea")) return;
+    if (e.key === "Escape" && fullscreen) {
+      e.preventDefault();
+      setFullscreen(false);
+    } else if (appMode === "live" && e.key === "[") {
+      e.preventDefault();
+      if (urlIndex > 0) switchToLine(urlIndex - 1);
+    } else if (appMode === "live" && e.key === "]") {
+      e.preventDefault();
+      if (urlIndex + 1 < orderedUrls.length) switchToLine(urlIndex + 1);
+    }
+  });
+
+  [addModal, lineModal, castModal, sourceModal].forEach((mask) => {
+    mask.addEventListener("click", (e) => {
+      if (e.target === mask) mask.classList.add("hidden");
+    });
+  });
+
+  // 支持 ?mode=vod 直达影视
+  const bootMode = new URLSearchParams(location.search).get("mode");
+  if (bootMode === "vod") setAppMode("vod");
+  loadLocalMenu();
+})();
+  </script>
+</body>
+</html>
