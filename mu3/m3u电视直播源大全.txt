@@ -1,0 +1,46 @@
+地址连接：
+
+iptv.b2og.com
+
+https://github.com/iptv-org/iptv
+
+        https://iptv-org.github.io/iptv/index.m3u
+
+        下面每条直播源的内容是一致的，只不过进行了分组：
+
+        https://iptv-org.github.io/iptv/index.full.m3u （按国家和类别分组）
+
+        https://iptv-org.github.io/iptv/index.country.m3u （按国家分组）
+
+        https://iptv-org.github.io/iptv/index.category.m3u （按类别分组）
+
+        https://iptv-org.github.io/iptv/index.language.m3u （按语言分组）
+
+IPTV Link Search | Public IPTV channels, m3u8 links are updated daily.
+
+GitHub - fanmingming/live: ✯ 可直连访问的电视/广播图标库与相关工具项目 ✯ 🔕 永久免费 直连访问 完整开源 不断完善的台标 支持IPv4/IPv6双栈访问 🔕
+
+ GitHub - ngo5/IPTV: IPV4/IPV6 TVBOX 电视直播点播源收集
+
+GitHub - imDazui/Tvlist-awesome-m3u-m3u8: 直播源相关资源汇总 📺 💯 IPTV、M3U —— 勤洗手、戴口罩，祝愿所有人百毒不侵
+
+直播源检查工具：
+
+IPTV-Checker-2.5 汉化版！ 直播源检测的必备工具-零度博客
+
+播放软件客户端：
+
+Windows、MacOS、安卓TV、手机 、AppleTV上播放直播视频的正确姿势！-零度博客
+
+wtv去重复：
+
+wtv工具箱- 检测直播源的可用性和速度！-零度博客
+
+2025一起免费看电视:各种自带源的电视直播apk
+iptv: 我的电视之路
+
+深度定制属于自己的直播源列表，[完美EPG节目预告、高清台标]
+
+Meroser/IPTV: 深度定制属于自己的直播源列表，[完美EPG节目预告、高清台标]
+
+HerbertHe/iptv-sources: Autoupdate iptv sources
