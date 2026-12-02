@@ -2,3 +2,16 @@ https://www.kanmovie.com.cn/api-proxy?url=https%3A%2F%2Fraw.githubusercontent.co
 https://yaojindou0.github.io/tv/tv.txt
 https://yaojindou0.github.io/tv/channels.txt
 https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u
+https://yaojindou0.github.io/tv/mu3/CCTV+卫视+北京+凤凰+探索+星空卫视-北京邮电大学校园网m3u8.m3u
+https://yaojindou0.github.io/tv/mu3/CCTV+卫视+地方台-安徽农大m3u8下载地址.m3u
+https://yaojindou0.github.io/tv/mu3/CCTV+卫视-百视TV.m3u
+https://yaojindou0.github.io/tv/mu3/CCTV+卫视-上海源m3u8.m3u
+https://yaojindou0.github.io/tv/mu3/CCTV+卫视-重庆广电cqccn.m3u
+https://yaojindou0.github.io/tv/mu3/广播电台m3u8下载地址.m3u
+https://yaojindou0.github.io/tv/mu3/国内 IPv6.m3u
+https://yaojindou0.github.io/tv/mu3/国内.m3u
+https://yaojindou0.github.io/tv/mu3/国内景区直播源m3u8下载地址.m3u
+https://yaojindou0.github.io/tv/mu3/国外电视台直播源m3u8下载地址 (韩国、日本、美国、加拿大、英国、意大利、德国、法国、西班牙、南美、俄罗斯、中东等).m3u
+https://yaojindou0.github.io/tv/mu3/轮播_华数.黑莓.NewTV.SiTV.CIBN m3u8下载地址.m3u
+https://yaojindou0.github.io/tv/mu3/台湾香港澳门电视台直播源m3u8下载地址.m3u
+https://yaojindou0.github.io/tv/mu3/移动 IPv6.m3u
